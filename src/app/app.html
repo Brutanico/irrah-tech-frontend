@@ -1,0 +1,179 @@
+@if (!client()) {
+  <main class="login-shell">
+    <section class="login-panel" aria-labelledby="login-title">
+      <p class="eyebrow">BCB</p>
+      <h1 id="login-title">Big Chat Brasil</h1>
+      <p class="login-copy">Identifique o cliente para acessar conversas, saldo e histórico de atendimento.</p>
+
+      <label class="field">
+        <span>CPF/CNPJ</span>
+        <input
+          type="text"
+          autocomplete="off"
+          placeholder="Digite o documento"
+          [ngModel]="documentId()"
+          (ngModelChange)="documentId.set($event)"
+          (keydown.enter)="identify()"
+        />
+      </label>
+
+      <div class="segmented" role="radiogroup" aria-label="Tipo de documento">
+        <button type="button" [class.active]="documentType() === 'CPF'" (click)="documentType.set('CPF')">PF</button>
+        <button type="button" [class.active]="documentType() === 'CNPJ'" (click)="documentType.set('CNPJ')">PJ</button>
+      </div>
+
+      @if (loginError()) {
+        <p class="form-error" role="alert">{{ loginError() }}</p>
+      }
+
+      <button class="primary-action" type="button" (click)="identify()">Entrar</button>
+    </section>
+  </main>
+} @else {
+  <main class="app-shell">
+    @if (notification()) {
+      <aside class="toast" role="status">{{ notification() }}</aside>
+    }
+
+    <section class="conversation-pane" aria-label="Conversas recentes">
+      <header class="profile-bar">
+        <div>
+          <strong>{{ client()?.name }}</strong>
+          <span>{{ client()?.documentType }} {{ client()?.documentId }}</span>
+        </div>
+        <button type="button" class="icon-button" title="Sair" aria-label="Sair" (click)="logout()">↗</button>
+      </header>
+
+      <div class="balance-strip">
+        <div>
+          <span>Saldo disponível</span>
+          <strong>{{ client()?.balance ?? 0 | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</strong>
+        </div>
+        <button type="button" (click)="showHistory.set(!showHistory())">
+          {{ showHistory() ? 'Conversas' : 'Histórico' }}
+        </button>
+      </div>
+
+      @if (!showHistory()) {
+        <label class="search-field">
+          <span aria-hidden="true">⌕</span>
+          <input
+            type="search"
+            placeholder="Buscar..."
+            [ngModel]="searchTerm()"
+            (ngModelChange)="searchTerm.set($event)"
+          />
+        </label>
+
+        <div class="conversation-list">
+          @for (conversation of filteredConversations(); track trackById($index, conversation)) {
+            <button
+              type="button"
+              class="conversation-item"
+              [class.selected]="activeConversationId() === conversation.id"
+              (click)="selectConversation(conversation)"
+            >
+              <span class="avatar">{{ conversation.recipientName.charAt(0) }}</span>
+              <span class="conversation-copy">
+                <strong>{{ conversation.recipientName }}</strong>
+                <small>{{ conversation.lastMessageContent }}</small>
+              </span>
+              <span class="conversation-meta">
+                <time>{{ conversation.lastMessageTime | date:'shortTime' }}</time>
+                @if (conversation.unreadCount) {
+                  <b>{{ conversation.unreadCount }}</b>
+                }
+                <i [class]="conversation.status" aria-hidden="true"></i>
+              </span>
+            </button>
+          } @empty {
+            <p class="empty-state">Nenhuma conversa encontrada.</p>
+          }
+        </div>
+
+        <button class="new-chat" type="button" (click)="createConversation()">+ Nova conversa</button>
+      } @else {
+        <div class="history-list" aria-label="Histórico de consumo e saldo">
+          @for (transaction of transactions(); track trackById($index, transaction)) {
+            <article>
+              <div>
+                <strong>{{ transaction.description }}</strong>
+                <time>{{ transaction.timestamp | date:'dd/MM HH:mm' }}</time>
+              </div>
+              <span [class.credit]="transaction.type === 'credit'">
+                {{ transaction.amount | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
+              </span>
+            </article>
+          }
+        </div>
+      }
+    </section>
+
+    <section class="chat-pane" aria-label="Chat ativo">
+      @if (activeConversation(); as conversation) {
+        <header class="chat-header">
+          <button type="button" class="back-button" aria-label="Voltar para conversas">←</button>
+          <span class="avatar">{{ conversation.recipientName.charAt(0) }}</span>
+          <div>
+            <strong>{{ conversation.recipientName }}</strong>
+            <span>{{ conversation.status === 'online' ? 'online' : conversation.status === 'busy' ? 'ocupado' : 'offline' }}</span>
+          </div>
+          <button type="button" class="icon-button" aria-label="Mais opções" title="Mais opções">⋮</button>
+        </header>
+
+        <div class="message-list">
+          @for (message of activeMessages(); track trackById($index, message)) {
+            <article class="message-bubble" [class.outgoing]="message.sentBy.type === 'client'" [class.urgent]="message.priority === 'urgent'">
+              @if (message.priority === 'urgent') {
+                <span class="priority-chip">Urgente</span>
+              }
+              <p>{{ message.content }}</p>
+              <footer>
+                <time>{{ message.timestamp | date:'HH:mm' }}</time>
+                @if (message.sentBy.type === 'client') {
+                  <span [title]="messageStatusLabel(message.status)">{{ messageStatusIcon(message.status) }}</span>
+                }
+              </footer>
+            </article>
+          }
+
+          @if (typingConversationId() === conversation.id) {
+            <p class="typing">escrevendo...</p>
+          }
+        </div>
+
+        <footer class="composer">
+          <div class="format-row" aria-label="Formatação básica">
+            <button type="button" title="Negrito" aria-label="Negrito" (click)="formatSelectedText('**')">B</button>
+            <button type="button" title="Itálico" aria-label="Itálico" (click)="formatSelectedText('_')">I</button>
+            <button
+              type="button"
+              class="urgent-toggle"
+              [class.active]="priority() === 'urgent'"
+              title="Mensagem urgente"
+              aria-label="Mensagem urgente"
+              (click)="priority.set(priority() === 'urgent' ? 'normal' : 'urgent')"
+            >
+              ⚡
+            </button>
+          </div>
+
+          <label class="composer-input">
+            <textarea
+              rows="1"
+              placeholder="Mensagem..."
+              [ngModel]="draftMessage()"
+              (ngModelChange)="draftMessage.set($event)"
+              (keydown.enter)="handleComposerEnter($event)"
+            ></textarea>
+            <button type="button" aria-label="Enviar mensagem" title="Enviar mensagem" (click)="sendMessage()">▶</button>
+          </label>
+
+          @if (sendError()) {
+            <p class="form-error" role="alert">{{ sendError() }}</p>
+          }
+        </footer>
+      }
+    </section>
+  </main>
+}
