@@ -50,18 +50,15 @@ src/
 
 ## Imagens da Documentacao
 
-Adicione imagens do README na pasta:
+As imagens usadas abaixo ficam na pasta `docs/images/`.
 
-```text
-docs/images/
-```
+### Tela de Login
 
-Exemplo de uso no Markdown:
-
-```md
 ![Tela de login](docs/images/login.png)
-![Lista de conversas](docs/images/chat.png)
-```
+
+### Interface de Chat
+
+![Interface de chat](docs/images/chat.png)
 
 ## Como Executar
 
